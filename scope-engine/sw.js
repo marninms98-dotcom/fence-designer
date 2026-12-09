@@ -14,8 +14,8 @@
 //   Saves still go to the job system; work done with no signal stays in the page's own draft and outbox.
 // To turn it off, publish src/offline/sw-retire.js as sw.js.
 'use strict';
-const STAMP = "00dd7365d257-24527b1764ad";
-const PAGE_SHA256 = "24527b1764ad7d36095e918363280783a6619670ad67ff51a9b5f947abf0638f";
+const STAMP = "b53756e41143-486953d6719c";
+const PAGE_SHA256 = "486953d6719c53276628670ca0a693d5d7b0d3f8137f50545adb49f25e1466d4";
 const TIMEOUT_MS = 4000;
 const PAGE = new URL('./', self.location.href).href;
 const PREFIX = `offline-copy ${PAGE} `;
