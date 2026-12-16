@@ -260,24 +260,24 @@
   }
 
   function _saveOfflineQueue() {
-    try { localStorage.setItem('sw_offline_queue', JSON.stringify(_offlineQueue)); } catch(e) {}
+    try { swClassicStore.setItem('sw_offline_queue', JSON.stringify(_offlineQueue)); } catch(e) {}
   }
 
   function _loadOfflineJobIdMap() {
     try {
-      var raw = localStorage.getItem('sw_offline_job_id_map');
+      var raw = swClassicStore.getItem('sw_offline_job_id_map');
       _offlineJobIdMap = raw ? JSON.parse(raw) : {};
     } catch(e) { _offlineJobIdMap = {}; }
     return _offlineJobIdMap;
   }
 
   function _saveOfflineJobIdMap() {
-    try { localStorage.setItem('sw_offline_job_id_map', JSON.stringify(_offlineJobIdMap || {})); } catch(e) {}
+    try { swClassicStore.setItem('sw_offline_job_id_map', JSON.stringify(_offlineJobIdMap || {})); } catch(e) {}
   }
 
   function _recordOfflineJournal(action, status, detail) {
     try {
-      var raw = localStorage.getItem('sw_offline_journal');
+      var raw = swClassicStore.getItem('sw_offline_journal');
       var journal = raw ? JSON.parse(raw) : [];
       journal.push({
         opId: action && action.opId || _newOpId('journal'),
@@ -288,7 +288,7 @@
         at: new Date().toISOString()
       });
       if (journal.length > 120) journal = journal.slice(journal.length - 120);
-      localStorage.setItem('sw_offline_journal', JSON.stringify(journal));
+      swClassicStore.setItem('sw_offline_journal', JSON.stringify(journal));
     } catch(e) {}
   }
 
@@ -401,7 +401,7 @@
       meta.cursorQuarantined = true;
       meta.scopeCursorProvenance = 'unknown';
     }
-    try { localStorage.setItem('sw_job_' + jobId, JSON.stringify(scopeJson)); } catch(e) {}
+    try { swClassicStore.setItem('sw_job_' + jobId, JSON.stringify(scopeJson)); } catch(e) {}
     _enqueue({ type: 'save_job', jobId: jobId, scopeJson: scopeJson, meta: meta });
     emit('job:saved_local', { jobId: jobId, queued: true, queuedReason: queuedReason || 'offline' });
     return {
@@ -416,7 +416,7 @@
 
   function _loadQueue() {
     try {
-      var raw = localStorage.getItem('sw_offline_queue');
+      var raw = swClassicStore.getItem('sw_offline_queue');
       if (raw) _offlineQueue = JSON.parse(raw);
     } catch(e) { _offlineQueue = []; }
     _loadOfflineJobIdMap();
@@ -482,7 +482,7 @@
       if (!_online || _offlineQueue.length === 0) return;
       var queue = _offlineQueue.slice();
       _offlineQueue = [];
-      localStorage.removeItem('sw_offline_queue');
+      swClassicStore.removeItem('sw_offline_queue');
       var localJobIdMap = Object.assign({}, _offlineJobIdMap || {});
       var scopeCursors = {};
 
@@ -695,7 +695,7 @@
       if (!_online) {
         // Save locally, queue for sync
         try {
-          localStorage.setItem('sw_job_' + jobId, JSON.stringify(scopeJson));
+          swClassicStore.setItem('sw_job_' + jobId, JSON.stringify(scopeJson));
         } catch(e) {}
         _enqueue({ type: 'save_job', jobId: jobId, scopeJson: scopeJson, meta: meta });
         emit('job:saved_local', { jobId: jobId });
@@ -730,7 +730,7 @@
         return result.data;
       }
       // Fallback to local
-      var local = localStorage.getItem('sw_job_' + jobId);
+      var local = swClassicStore.getItem('sw_job_' + jobId);
       if (local) return { id: jobId, scope_json: JSON.parse(local), local: true };
       throw new Error('Job not found (offline)');
     },

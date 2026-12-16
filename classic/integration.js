@@ -260,7 +260,7 @@
     // app's media-free writer instead of duplicating the whole job here.
     if (window.app._localDraftIsRecoverable && window.app._writeLocalDraftCheckpoint) {
       try {
-        if (localStorage.getItem('fenceJob_checkpoint_' + localDraftId) === null) {
+        if (swClassicStore.getItem('fenceJob_checkpoint_' + localDraftId) === null) {
           window.app._writeLocalDraftCheckpoint(localDraftId, source);
         }
       } catch(e) {
@@ -279,8 +279,8 @@
       var snapshot = { job: slimJob, source: source, savedAt: new Date().toISOString() };
       var raw = JSON.stringify(snapshot);
       var storageKey = 'fenceJob_checkpoint_' + localDraftId;
-      localStorage.setItem(storageKey, raw);
-      return localStorage.getItem(storageKey) === raw;
+      swClassicStore.setItem(storageKey, raw);
+      return swClassicStore.getItem(storageKey) === raw;
     } catch(e) {
       console.warn('[FenceSync] Verified recovery checkpoint failed:', e);
       return false;
@@ -485,13 +485,13 @@
   function _openFencingTargetSeparately(source) {
     if (_toolType !== 'fencing' || !window.app) return true;
     _checkpointLocalDraftBeforeLoad((source || 'cloud_load') + '_open_separately');
-    localStorage.removeItem('fenceJob');
+    swClassicStore.removeItem('fenceJob');
     window.app.job = null;
     window.app.currentRunId = null;
     if (typeof window.app._resetSections === 'function') window.app._resetSections();
     window.app.init();
     _resetToolMediaState();
-    localStorage.removeItem('fenceQA_verification');
+    swClassicStore.removeItem('fenceQA_verification');
     if (typeof window.fenceQA !== 'undefined') window.fenceQA._verificationState = {};
     return true;
   }
@@ -669,7 +669,7 @@
     if (typeof window.app.save === 'function') window.app.save();
     var persistedRequestId = null;
     try {
-      var persistedDraft = JSON.parse(localStorage.getItem('fenceJob') || 'null');
+      var persistedDraft = JSON.parse(swClassicStore.getItem('fenceJob') || 'null');
       persistedRequestId = persistedDraft && persistedDraft._fieldSync && persistedDraft._fieldSync.pendingMintRequestId;
     } catch(_persistReadError) {}
     if (String((window.app.job._fieldSync || {}).pendingMintRequestId || '') !== String(input.requestId) ||
@@ -708,7 +708,7 @@
     if (typeof window.app.save === 'function') window.app.save();
     var persistedCanonical = null;
     try {
-      var canonicalDraft = JSON.parse(localStorage.getItem('fenceJob') || 'null');
+      var canonicalDraft = JSON.parse(swClassicStore.getItem('fenceJob') || 'null');
       persistedCanonical = canonicalDraft && canonicalDraft._fieldSync && canonicalDraft._fieldSync.completedMintCanonical;
     } catch(_canonicalReadError) {}
     if (!persistedCanonical || String(persistedCanonical.requestId || '') !== String(result.requestId || '') ||
@@ -1639,7 +1639,7 @@
     // Clear QA verification state
     var jobRef = document.getElementById('jobRef');
     if (jobRef && jobRef.value) {
-      localStorage.removeItem('patio-verification-' + jobRef.value);
+      swClassicStore.removeItem('patio-verification-' + jobRef.value);
     }
     if (typeof window.patioQA !== 'undefined' && window.patioQA._verificationState) {
       window.patioQA._verificationState = {};
@@ -1907,10 +1907,10 @@
         : (refEl.textContent || '').trim();
       if (oldRef && oldRef !== jobNumber) {
         var verKey = 'patio-verification-' + oldRef;
-        var saved = localStorage.getItem(verKey);
+        var saved = swClassicStore.getItem(verKey);
         if (saved) {
-          localStorage.setItem('patio-verification-' + jobNumber, saved);
-          localStorage.removeItem(verKey);
+          swClassicStore.setItem('patio-verification-' + jobNumber, saved);
+          swClassicStore.removeItem(verKey);
           console.log('[Integration] Verification state migrated:', oldRef, '→', jobNumber);
         }
       }
@@ -1993,7 +1993,7 @@
           // Fallback: read from localStorage
           var jobRef = (document.getElementById('jobRef') || {}).value || '';
           if (jobRef) {
-            try { verification = JSON.parse(localStorage.getItem('patio-verification-' + jobRef)); } catch(e) {}
+            try { verification = JSON.parse(swClassicStore.getItem('patio-verification-' + jobRef)); } catch(e) {}
           }
         }
         // Multi-patio mode: save all patios with current option updated

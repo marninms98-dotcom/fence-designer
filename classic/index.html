@@ -9,6 +9,32 @@
   <meta http-equiv="Expires" content="0">
   <title>Fence Designer Pro - SecureWorks Group</title>
   <script>(function(){var p=new URLSearchParams(window.location.search);var m=p.get('mode');var hasFrozen=!!p.get('scope_revision_id');if(m==='view')document.documentElement.classList.add('view-mode');if(m==='readonly'||hasFrozen)document.documentElement.classList.add('readonly-mode');})();</script>
+  <script>
+  // Classic designer keeps its drafts in its own corner of this site's storage.
+  // The main fence tool on the same site also uses "fenceJob" and the
+  // "fenceJob_checkpoint_" keys, so without this the two tools overwrite and
+  // sweep each other's drafts. Sign-in keys (sb-) stay shared.
+  window.swClassicStore = (function () {
+    var P = 'swClassic:';
+    var ls = window.localStorage;
+    function real(k) { k = String(k); return k.indexOf('sb-') === 0 ? k : P + k; }
+    function keys() {
+      var out = [];
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i);
+        if (k && k.indexOf(P) === 0) out.push(k.slice(P.length));
+      }
+      return out;
+    }
+    return {
+      getItem: function (k) { return ls.getItem(real(k)); },
+      setItem: function (k, v) { ls.setItem(real(k), String(v)); },
+      removeItem: function (k) { ls.removeItem(real(k)); },
+      key: function (i) { var a = keys(); return i < a.length ? a[i] : null; },
+      get length() { return keys().length; }
+    };
+  })();
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -2163,8 +2189,8 @@
           }
           try {
             const raw = JSON.stringify({ job: this._checkpointPayloadJob(attempt.omitSitePlan), source: source || 'unknown', savedAt: new Date().toISOString() });
-            localStorage.setItem(key, raw);
-            if (localStorage.getItem(key) === raw) return true;
+            swClassicStore.setItem(key, raw);
+            if (swClassicStore.getItem(key) === raw) return true;
           } catch (e) {
             console.warn('[FenceSync] checkpoint local draft failed:', e);
             if (e.name !== 'QuotaExceededError' && e.code !== 22) return false;
@@ -2180,7 +2206,7 @@
         if (!job || !job._sitePlanOmitted) return job;
         delete job._sitePlanOmitted;
         try {
-          const primary = JSON.parse(localStorage.getItem('fenceJob') || 'null');
+          const primary = JSON.parse(swClassicStore.getItem('fenceJob') || 'null');
           const sameDraft = primary && primary._fieldSync && job._fieldSync &&
             String(primary._fieldSync.localDraftId || '') === String(job._fieldSync.localDraftId || '');
           if (sameDraft && primary.sitePlanImage) job.sitePlanImage = primary.sitePlanImage;
@@ -2195,7 +2221,7 @@
       _localDraftIsRecoverable(localDraftId) {
         if (!localDraftId) return false;
         try {
-          const checkpoint = localStorage.getItem('fenceJob_checkpoint_' + localDraftId);
+          const checkpoint = swClassicStore.getItem('fenceJob_checkpoint_' + localDraftId);
           if (checkpoint) {
             const parsed = JSON.parse(checkpoint);
             const fsync = parsed && parsed.job && parsed.job._fieldSync;
@@ -2203,7 +2229,7 @@
           }
         } catch (e) { console.warn('[FenceSync] checkpoint read-back failed:', e); }
         try {
-          const primary = localStorage.getItem('fenceJob');
+          const primary = swClassicStore.getItem('fenceJob');
           if (primary) {
             const parsed = JSON.parse(primary);
             const fsync = parsed && parsed._fieldSync;
@@ -2251,7 +2277,7 @@
         };
         const readPayload = (key, label, source) => {
           try {
-            const raw = localStorage.getItem(key);
+            const raw = swClassicStore.getItem(key);
             if (!raw) return;
             const parsed = JSON.parse(raw);
             const job = this._restoreCheckpointSitePlan(parsed.job || parsed);
@@ -2275,8 +2301,8 @@
           }
         };
         readPayload('fenceJob', 'Current local draft', 'current');
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
+        for (let i = 0; i < swClassicStore.length; i++) {
+          const key = swClassicStore.key(i);
           if (key && key.indexOf('fenceJob_checkpoint_') === 0) {
             readPayload(key, 'Checkpoint', 'checkpoint');
           }
@@ -2325,7 +2351,7 @@
         if (window.SECUREWORKS_CLOUD) window.SECUREWORKS_CLOUD.stopAutoSave();
         if (window._swIntegration) window._swIntegration._connectJob(null, null, null);
         const resumedJob = this._scrubLocalResumeJob(item.job);
-        localStorage.setItem('fenceJob', JSON.stringify(resumedJob));
+        swClassicStore.setItem('fenceJob', JSON.stringify(resumedJob));
         this.job = null;
         this.currentRunId = null;
         this._siteInfoTab = 'client';
@@ -2475,7 +2501,7 @@
         }
         if (window.SECUREWORKS_CLOUD) window.SECUREWORKS_CLOUD.stopAutoSave();
         if (window._swIntegration) window._swIntegration._connectJob(null, null, null);
-        localStorage.removeItem('fenceJob');
+        swClassicStore.removeItem('fenceJob');
         this.job = null;
         this.currentRunId = null;
         this._siteInfoTab = 'client';
@@ -3787,8 +3813,8 @@
         if (!confirm('Reset everything? All data, photos, and runs will be permanently deleted.')) return;
         if (window.SECUREWORKS_CLOUD) window.SECUREWORKS_CLOUD.stopAutoSave();
         if (window._swIntegration) window._swIntegration._connectJob(null, null, null);
-        localStorage.removeItem('fenceJob');
-        localStorage.removeItem('fenceQA_verification');
+        swClassicStore.removeItem('fenceJob');
+        swClassicStore.removeItem('fenceQA_verification');
         if (typeof fenceQA !== 'undefined') fenceQA._verificationState = {};
         this.job = null;
         this.currentRunId = null;
@@ -14406,7 +14432,7 @@
             const data = JSON.parse(e.target.result);
             if (!data.runs || !Array.isArray(data.runs)) throw new Error('Invalid fence job format');
             if (!confirm(`Import job for "${data.client || data.clientFirstName || 'Unknown'}"? This will replace current data.`)) return;
-            localStorage.setItem('fenceJob', JSON.stringify(data));
+            swClassicStore.setItem('fenceJob', JSON.stringify(data));
             this.job = null;
             this.currentRunId = null;
             this.init();
@@ -14464,7 +14490,7 @@
             photos: entries.photos,
             video: entries.video
           };
-          localStorage.setItem(payload.key, JSON.stringify(payload));
+          swClassicStore.setItem(payload.key, JSON.stringify(payload));
         } catch(e) {
           console.warn('[FenceSync] media manifest persist failed:', e);
         }
@@ -14474,7 +14500,7 @@
         if (!this.job || !this.job.checklist) return;
         try {
           const key = this._mediaManifestKey();
-          const raw = localStorage.getItem(key);
+          const raw = swClassicStore.getItem(key);
           if (!raw) return;
           const manifest = JSON.parse(raw);
           const manifestPhotos = manifest.photos || [];
@@ -14517,12 +14543,27 @@
         var keep = ['fenceJob', 'fenceQA_verification', 'sw_offline_queue', 'sw_offline_job_id_map', 'sw_offline_journal'];
         var keepPrefixes = ['fenceJob_checkpoint_', 'sw_job_', 'sw_media_manifest_', 'sb-'];
         var toRemove = [];
-        for (var i = 0; i < localStorage.length; i++) {
-          var key = localStorage.key(i);
+        for (var i = 0; i < swClassicStore.length; i++) {
+          var key = swClassicStore.key(i);
           var prefixed = keepPrefixes.some(function(prefix) { return key && key.indexOf(prefix) === 0; });
           if (keep.indexOf(key) === -1 && !prefixed) toRemove.push(key);
         }
-        toRemove.forEach(function(k) { localStorage.removeItem(k); });
+        // Old recovery checkpoints pile up and fill the storage. Keep the
+        // current draft's checkpoint and the five newest others.
+        try {
+          var currentId = (this.job && this.job._fieldSync && this.job._fieldSync.localDraftId) || '';
+          var cps = [];
+          for (var j = 0; j < swClassicStore.length; j++) {
+            var ck = swClassicStore.key(j);
+            if (!ck || ck.indexOf('fenceJob_checkpoint_') !== 0 || ck === 'fenceJob_checkpoint_' + currentId) continue;
+            var at = '';
+            try { at = (JSON.parse(swClassicStore.getItem(ck)) || {}).savedAt || ''; } catch (pe) {}
+            cps.push({ k: ck, at: at });
+          }
+          cps.sort(function(a, b) { return String(b.at).localeCompare(String(a.at)); });
+          cps.slice(5).forEach(function(c) { toRemove.push(c.k); });
+        } catch (ce) { console.warn('[FenceSync] checkpoint prune failed:', ce); }
+        toRemove.forEach(function(k) { swClassicStore.removeItem(k); });
         return toRemove.length;
       },
 
@@ -14574,7 +14615,7 @@
         try {
           this._markLocalEdited();
           this._persistMediaManifest();
-          localStorage.setItem('fenceJob', JSON.stringify(this.job));
+          swClassicStore.setItem('fenceJob', JSON.stringify(this.job));
           updateSyncDot('local');
         } catch (e) {
           if (e.name === 'QuotaExceededError' || e.code === 22) {
@@ -14588,7 +14629,7 @@
             // Step 3: Retry save
             try {
               this._persistMediaManifest();
-              localStorage.setItem('fenceJob', JSON.stringify(this.job));
+              swClassicStore.setItem('fenceJob', JSON.stringify(this.job));
               updateSyncDot('local');
               this.showToast('Storage recovered — saved successfully', 'success');
             } catch (e2) {
@@ -14603,7 +14644,7 @@
                   // Do not overwrite sw_media_manifest_* here: this branch has
                   // deliberately stripped photo data URLs from fenceJob to recover
                   // quota, so the existing manifest is the safer breadcrumb.
-                  localStorage.setItem('fenceJob', JSON.stringify(this.job));
+                  swClassicStore.setItem('fenceJob', JSON.stringify(this.job));
                   updateSyncDot('local');
                   this.showToast('Storage full — photos cleared from local (cloud copies kept)', 'warning');
                 } catch (e3) {
@@ -14621,7 +14662,7 @@
       },
 
       loadFromStorage() {
-        const saved = localStorage.getItem('fenceJob');
+        const saved = swClassicStore.getItem('fenceJob');
         if (saved) {
           try {
             this.job = JSON.parse(saved);
@@ -15117,10 +15158,10 @@
     // ════════════════════════════════════════════════════════
     const fenceQA = {
       _acknowledged: new Set(),
-      _verificationState: JSON.parse(localStorage.getItem('fenceQA_verification') || '{}'),
+      _verificationState: JSON.parse(swClassicStore.getItem('fenceQA_verification') || '{}'),
 
       _saveState() {
-        localStorage.setItem('fenceQA_verification', JSON.stringify(this._verificationState));
+        swClassicStore.setItem('fenceQA_verification', JSON.stringify(this._verificationState));
       },
 
       isSignedOff() {
